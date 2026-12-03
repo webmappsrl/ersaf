@@ -12,6 +12,31 @@
 - **Perché:** la porta 22 di `ersaf.dev.maphub.it` (49.13.142.17) non risponde; la procedura è nel
   Task 6 di [plan.md](plan.md) e va eseguita quando il server è acceso.
 
+### 2026-12-03 — Il Catasto si accende su UAT e DEV
+- **Requisito:** [R3](overview.md#r3)
+- **Effetto:** cambiato: da «preparato e spento» ad «acceso»
+- **Decide:** Giuseppe Bonfanti e Alessio Piccioli nello scrum del 2026-12-03 delle 11:00 (Giuseppe:
+  «è un dominio opzionale […] se lo metti a true e lanci le migrazioni ti fa mettere tutte le
+  migrazioni del catastro»; Alessio: «a parte i dati che quelli li metto a posto io»); il dev ha
+  scelto UAT e DEV, «come su forestas»
+- **Perché:** Alessio deve caricare i dati e mostrarli al cliente; forestas ha il dominio acceso su
+  entrambi gli ambienti.
+
+### 2026-12-03 — Il DEV si rimette sullo shard in questo ticket
+- **Requisito:** [R7](overview.md#r7)
+- **Effetto:** cambiato: da «non fatto» a requisito del ticket, con PHP aggiornato per PHP2Shell
+- **Decide:** dev (ha riacceso il server il 2026-12-03 e ha chiesto di collegarlo a `develop`)
+- **Perché:** sul DEV girava ancora PHP 8.4.7 (vulnerabile, oc:8853); il dev ha detto che i
+  contenuti del prototipo si possono perdere.
+
+### 2026-12-03 — Deploy automatico di UAT e DEV
+- **Requisito:** [R9](overview.md#r9)
+- **Effetto:** aggiunto
+- **Decide:** dev («il UAT deve essere come in forestas collegato al main del repository e deve
+  esserci la CI che aggiorna»)
+- **Perché:** `prod-deploy.yml` non aveva mai girato con successo; ogni aggiornamento dell'UAT era a
+  mano via SSH.
+
 ## Divergenze dal piano, task per task
 
 Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
@@ -51,7 +76,7 @@ Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
 
 ## Decisioni
 
-### 2026-12-03 — Catasto preparato ma spento
+### 2026-12-03 — Catasto preparato ma spento (superata, vedi sotto)
 - Il package lo lascia spento di default; accenderlo richiede scelte di prodotto (fonte dei codici
   storici, `source_url_property`, `source_label`, import e normalize) e ersaf non ha dati del catasto.
 - **Scartato:** accenderlo in questo ticket e pubblicare le migration `trail_registry`: sarebbe un
@@ -86,13 +111,31 @@ Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
 - Modifiche locali dell'UAT salvate in `/root/data/backups/oc9100/uat-local-mods-20261203.patch`,
   backup del database in `/root/data/backups/ersaf-pre-oc9100-20261203.dump`.
 
+### 2026-12-03 — Catasto acceso, sorgente dei dati non configurata
+- `WM_TRAIL_REGISTRY_ENABLED=true` in `.env-example`, `.env-deploy` e `phpunit.xml`; 8 migration
+  `2026_12_03_144025_zz_*` pubblicate con `--with=trail_registry`, provate su una copia del database
+  dell'UAT (tutte eseguite, utenti e ruoli intatti). Il controllo degli stub in CI usa
+  `--with=trail_registry`, come forestas.
+- **Scartato:** copiare `WM_TRAIL_SOURCE_URL_PROPERTY` e `WM_TRAIL_SOURCE_LABEL` da forestas: lì
+  valgono `forestas.url` e `Drupal`, su ersaf dipendono dai dati che carica Alessio.
+
+### 2026-12-03 — Deploy con i secret di repo e una chiave dedicata
+- `deploy.yml` riusabile chiamato da `deploy-uat.yml` (push su `main`) e `deploy-dev.yml` (push su
+  `develop`), come su forestas. Il deploy ricostruisce e ricrea solo `php` e `horizon`.
+- **Scartato:** gli environment di GitHub come su forestas: crearli richiede i permessi di admin sul
+  repo (HTTP 403). I secret sono di repo con prefisso `UAT_` e `DEV_`.
+- Chiave ed25519 dedicata per ogni server, aggiunta agli `authorized_keys` di root; la chiave
+  privata vive solo nei secret.
+- `deploy-dev.yml` gira solo con la variabile di repo `DEPLOY_DEV_ENABLED=true`; Slack solo con
+  `SLACK_NOTIFICATIONS_ENABLED=true`.
+- Eliminati `prod-deploy.yml`, `scripts/deploy_prod.sh` e `scripts/deploy_dev.sh`.
+
 ## Follow-up
 
 - Laravel ≥ 12.74 su ersaf: gli advisory rimasti non hanno correzione nella serie 11.
 - wm-package: dichiarare `laravel/nova: ^5.7` e correggere l'howto del Catasto su `TrailRegistryAnomaly`.
 - wm-package: lo stub `create_users_table` chiama `float('balance', 0, 0)` con tre argomenti.
-- Accendere il Catasto Sentieri su ersaf, quando ci saranno i dati.
-- Rimettere il DEV sullo shard quando viene riacceso ([R7](overview.md#r7)).
+- Catasto: `WM_TRAIL_SOURCE_URL_PROPERTY` e `WM_TRAIL_SOURCE_LABEL` sui server quando Alessio avrà definito la fonte dei dati.
 - Sull'UAT `APP_DEBUG=true` con `APP_ENV=staging`, ma è la produzione di fatto: le pagine di
   errore mostrano dettagli interni.
 - Sull'UAT `composer install` installa anche le dipendenze di sviluppo, come prima di oc:9100.

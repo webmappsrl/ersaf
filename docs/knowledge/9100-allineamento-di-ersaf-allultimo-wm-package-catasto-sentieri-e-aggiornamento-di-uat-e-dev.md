@@ -15,10 +15,21 @@
   senza scadenza per le app) e dalla 2.3 `setTTL()` converte `null` in `0`, emettendo token già scaduti.
 - **Le Resource Nova del package si registrano a mano** in `NovaServiceProvider::resources()`:
   `Nova::resourcesIn()` ricava le classi da `app_path()` e su `wm-package/src/Nova` non registra nulla.
-- **Catasto Sentieri preparato e spento** (`WM_TRAIL_REGISTRY_ENABLED=false`): esistono le
+- **Catasto Sentieri acceso su UAT e DEV** (`WM_TRAIL_REGISTRY_ENABLED=true`, come forestas,
+  oc:9100): le sue migration si pubblicano con
+  `wm-package:publish-missing-migrations --with=trail_registry`, e con il flag a `false` il comando
+  non le propone; anche il controllo degli stub in CI usa `--with=trail_registry`. Esistono le
   sottoclassi in `app/Nova/` (`TrailRegistryAnomaly` estende `TrailRegistryImportAnomaly`, perché la
-  classe base è astratta); la sezione di menu `Trail registry` si dichiara solo a dominio acceso. Per
-  accenderlo vale `docs/howto/attivare-catasto-sentieri.md` di wm-package.
+  classe base è astratta); la sezione di menu `Trail registry` si dichiara solo a dominio acceso.
+  La sorgente dei dati (`WM_TRAIL_SOURCE_URL_PROPERTY`, `WM_TRAIL_SOURCE_LABEL`) non è configurata:
+  la definisce chi carica i dati.
+- **Deploy automatico** (oc:9100): un merge su `main` aggiorna l'UAT (`deploy-uat.yml`), un merge
+  su `develop` aggiorna il DEV (`deploy-dev.yml`, solo con la variabile di repo
+  `DEPLOY_DEV_ENABLED=true`). Entrambi chiamano `deploy.yml`: `git pull`, submodule, build e
+  ricreazione di `php` e `horizon`, `scripts/deploy.sh` (composer, `migrate`, `optimize:clear`,
+  `horizon:terminate`), smoke test di `/up` e `/nova/login`. Secret di repo `UAT_SSH_*` e
+  `DEV_SSH_*` con una chiave dedicata per server: non ci sono environment di GitHub perché
+  crearli richiede i permessi di admin sul repo.
 - **Sull'UAT la tabella `migrations` è stata riconciliata il 2026-12-03** con
   [uat-reconcile-migrations.sql](../features/9100-allineamento-di-ersaf-allultimo-wm-package-catasto-sentieri-e-aggiornamento-di-uat-e-dev/uat-reconcile-migrations.sql):
   le migration eseguite il 25/06 con timestamp `2026_06_25_*` corrispondono a quelle del repo con
@@ -33,9 +44,15 @@
   a un database costruito da zero.
 - **Vincolo su `tymon/jwt-auth` invece di impostare `JWT_TTL`** (oc:9100): non cambia il
   comportamento delle app per aggirare un bug di libreria.
+- **Catasto acceso su UAT e DEV** (oc:9100): deciso nello scrum del 2026-12-03 (Giuseppe Bonfanti,
+  Alessio Piccioli) e dal dev, per allineare ersaf a forestas; i dati li carica Alessio.
 
 ## Come ci siamo arrivati
 
+- **Catasto preparato ma spento** (oc:9100, superata il giorno stesso): mancava una decisione
+  sulla fonte dei dati, poi presa nello scrum del 2026-12-03.
+- **`prod-deploy.yml`** (prima di oc:9100, superata): non ha mai girato con successo (nessuna
+  variabile `HOSTPROD`); ogni aggiornamento dell'UAT era a mano via SSH.
 - **Migration pubblicate direttamente sull'UAT** (25/06/2026, prima di oc:9100, superata): hanno
   prodotto nomi diversi da quelli committati e un `migrate` impossibile sul server.
 - **Correzioni a mano sull'UAT** di `NovaServiceProvider.php` e `footer.blade.php` (25/06/2026,

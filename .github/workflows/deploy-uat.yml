@@ -1,0 +1,42 @@
+name: Deploy UAT
+
+# A ogni push su main: i test, poi il deploy sull'UAT (la produzione di fatto), senza
+# approvazione (oc:9100, come su forestas). Le migration si pubblicano in locale e si
+# committano: il deploy esegue solo `migrate --force`.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-uat
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/run-tests.yml
+    secrets: inherit
+  deploy:
+    needs: [tests]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: uat
+      branch: main
+      app_name: ersafuat
+      app_url: https://ersaf.uat.maphub.it
+    secrets:
+      SSH_HOST: ${{ secrets.UAT_SSH_HOST }}
+      SSH_USER: ${{ secrets.UAT_SSH_USER }}
+      SSH_KEY: ${{ secrets.UAT_SSH_KEY }}
+
+  notify:
+    name: Notify Slack
+    needs: [tests, deploy]
+    if: always() && vars.SLACK_NOTIFICATIONS_ENABLED == 'true'
+    uses: ./.github/workflows/notify-slack.yml
+    with:
+      env_name: UAT
+      tests_result: ${{ needs.tests.result }}
+      deploy_result: ${{ needs.deploy.result }}
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

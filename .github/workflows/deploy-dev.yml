@@ -1,0 +1,45 @@
+name: Deploy dev
+
+# A ogni push su develop: i test, poi il deploy sul DEV. Il DEV è spento dal 23/10/2026 e non
+# gira ancora lo shard (oc:9100): finché la variabile di repo DEPLOY_DEV_ENABLED non vale
+# 'true' i job si saltano. Per attivarlo: secret di repo DEV_SSH_HOST, DEV_SSH_USER e
+# DEV_SSH_KEY, verifica di app_name qui sotto, poi DEPLOY_DEV_ENABLED=true.
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    if: vars.DEPLOY_DEV_ENABLED == 'true'
+    uses: ./.github/workflows/run-tests.yml
+    secrets: inherit
+  deploy:
+    if: vars.DEPLOY_DEV_ENABLED == 'true'
+    needs: [tests]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      branch: develop
+      app_name: ersafdev
+      app_url: https://ersaf.dev.maphub.it
+    secrets:
+      SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
+      SSH_USER: ${{ secrets.DEV_SSH_USER }}
+      SSH_KEY: ${{ secrets.DEV_SSH_KEY }}
+
+  notify:
+    name: Notify Slack
+    needs: [tests, deploy]
+    if: always() && vars.DEPLOY_DEV_ENABLED == 'true' && vars.SLACK_NOTIFICATIONS_ENABLED == 'true'
+    uses: ./.github/workflows/notify-slack.yml
+    with:
+      env_name: DEV
+      tests_result: ${{ needs.tests.result }}
+      deploy_result: ${{ needs.deploy.result }}
+    secrets:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

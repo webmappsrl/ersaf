@@ -1,0 +1,76 @@
+name: Deploy
+
+# Il deploy su un ambiente, chiamato da deploy-uat.yml e deploy-dev.yml (oc:9100, come su
+# forestas). Si collega al server via SSH e fa, sull'host: git pull del branch, submodule,
+# build di php e horizon, scripts/deploy.sh nel container PHP, ricreazione di horizon.
+#
+# Su forestas ogni ambiente è un environment di GitHub; su ersaf crearne uno richiede i
+# permessi di admin sul repo, quindi il chiamante passa i secret di repo del suo ambiente
+# (UAT_SSH_HOST, UAT_SSH_USER, UAT_SSH_KEY: chiave di deploy dedicata) e, come input,
+# app_name (da cui il nome del container PHP) e app_url per lo smoke test.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      branch:
+        required: true
+        type: string
+      app_name:
+        required: true
+        type: string
+      app_url:
+        required: true
+        type: string
+    secrets:
+      SSH_HOST:
+        required: true
+      SSH_USER:
+        required: true
+      SSH_KEY:
+        required: true
+
+jobs:
+  deploy:
+    name: Deploy su ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+          BRANCH: ${{ inputs.branch }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          envs: APP_NAME,BRANCH
+          command_timeout: 30m
+          script: |
+            set -e
+            cd /var/www/html/ersaf
+            git pull --ff-only origin "$BRANCH"
+            git submodule update --init
+            git log --oneline -1
+            # L'immagine si ricostruisce sempre, prima del docker exec: con la cache di Docker,
+            # se nulla è cambiato, è quasi istantanea. I file compose sono quelli con cui gira
+            # lo shard (label del container): se non si leggono il deploy si ferma.
+            SHARD="php-$APP_NAME"
+            source scripts/compose-args.sh
+            echo "File compose dello shard: ${FILES}"
+            docker compose "${ARGS[@]}" build php horizon
+            # Prima php, dove deploy.sh aggiorna vendor e database; horizon si ricrea dopo,
+            # così non riparte con vendor vecchio e database non migrato.
+            docker compose "${ARGS[@]}" up -d php
+            docker exec "php-$APP_NAME" bash scripts/deploy.sh
+            docker compose "${ARGS[@]}" up -d horizon
+
+      # Smoke test: un deploy riuscito su un sito che non risponde conta come fallito.
+      - name: Wait for app to be ready
+        run: sleep 15
+      - name: Health check /up
+        run: curl --fail --max-time 30 --retry 3 --retry-delay 5 "${{ inputs.app_url }}/up"
+      - name: Check /nova/login
+        run: curl --fail --max-time 30 --retry 3 --retry-delay 5 -o /dev/null "${{ inputs.app_url }}/nova/login"

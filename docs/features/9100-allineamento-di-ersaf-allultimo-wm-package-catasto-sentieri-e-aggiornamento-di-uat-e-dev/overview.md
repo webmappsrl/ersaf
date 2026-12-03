@@ -1,5 +1,5 @@
 > Ticket: oc:9100
-> Stato: approvata il 2026-12-03 (il dev ha chiesto di procedere senza domande)
+> Stato: chiusa il 2026-12-03 · approvata il 2026-12-03 (il dev ha chiesto di procedere senza domande)
 
 # Allineamento di ersaf all'ultimo wm-package (Catasto Sentieri) e aggiornamento di UAT e DEV
 
@@ -33,23 +33,28 @@ anche senza aggiornamenti.
 ## Requisiti
 
 - <a id="r1"></a>**R1** — Lo shard usa l'ultimo `origin/develop` di wm-package, e tutti gli stub di migration obbligatori del package risultano applicati (`wm-package:publish-missing-migrations --dry-run` senza stub mancanti).
+  - Verifica: a mano — agente, 2026-12-03: `wm-package:publish-missing-migrations --dry-run` «tutti gli stub allineati» in locale, su un database da zero e sull'UAT; in CI lo step «Check wm-package stub vs schema DB» di [run-tests.yml](../../../.github/workflows/run-tests.yml)
 - <a id="r2"></a>**R2** — Il backoffice Nova funziona con il package nuovo: login, menu e indici di tutte le Resource dello shard e del package rispondono senza errori per un Administrator.
+  - Verifica: a mano — agente, 2026-12-03: in locale login Nova e indici di 15 Resource con risposta 200; sull'UAT, per `team@webmapp.it`, gate `viewNova`, permesso `access-nova` e `authorizedToViewAny` delle 15 Resource
 - <a id="r3"></a>**R3** — Lo shard è pronto per il Catasto Sentieri ma il dominio resta spento: le sottoclassi Nova richieste dal package esistono, a dominio spento le loro Resource non sono accessibili e il menu non mostra la sezione.
+  - Verifica: a mano — agente, 2026-12-03: le 4 Resource del Catasto rispondono 403 in locale e risultano negate sull'UAT; il menu dell'UAT non ha la sezione `Trail registry`
 - <a id="r4"></a>**R4** — Il login API con JWT continua a emettere token senza scadenza, come oggi (`JWT_TTL` non impostato).
+  - Verifica: a mano — agente, 2026-12-03: in locale un token emesso con `JWT_TTL` nullo non ha `exp` e autentica l'utente; [composer.json](../../../composer.json) › `tymon/jwt-auth`
 - <a id="r5"></a>**R5** — Il repo contiene il codice che gira sull'UAT: nessuna modifica locale sul server dopo il deploy.
+  - Verifica: a mano — agente, 2026-12-03: sull'UAT `git status` dopo il deploy mostra solo `storage/debugbar/` non tracciata
 - <a id="r6"></a>**R6** — L'UAT gira sul codice nuovo con il database migrato, senza perdita di dati, e con un backup del database fatto prima.
+  - Verifica: a mano — agente, 2026-12-03: backup in `/root/data/backups/ersaf-pre-oc9100-20261203.dump`, 24 migration eseguite sull'UAT senza errori, dati presenti (1 utente), sito online e Horizon attivo
 - <a id="r7"></a>**R7** — Il DEV, una volta riacceso, gira lo shard ersaf aggiornato al posto del prototipo.
+  - Non fatto: [il DEV è spento](notes.md#2026-12-03--il-dev-non-si-può-rimettere-sullo-shard-in-questo-giro)
 - <a id="r8"></a>**R8** — I check della PR passano: test e PHPStan.
+  - Verifica: a mano — agente, 2026-12-03: check `laravel-tests`, `phpstan` e `php-code-styling` verdi sulla PR #2; [ExampleTest.php](../../../tests/Feature/ExampleTest.php) › `redirects the home page to Nova`
 
 ## Rischi
 
-- **Migration sull'UAT fuori sincrono:** mitigato con una riconciliazione della tabella `migrations`
-  (solo le migration il cui effetto è già presente, con lo stesso nome a meno del timestamp), provata
-  su una copia del database dell'UAT e verificata confrontando schema e vincoli con un database
-  costruito da zero. Backup prima di toccare l'UAT.
 - **Laravel 11 con advisory aperti:** nessuna versione 11.x corregge tutti gli advisory; si sale
-  all'ultima 11 (11.57.2), che ne corregge una parte. Il passaggio a Laravel ≥ 12.74 resta un follow-up.
-- **Licenza Nova:** la licenza scarica la 5.7.6 ma non la 5.12.1; il lock resta su 5.7.6.
+  all'ultima 11 (11.57.2), che ne corregge una parte. Resta aperto: follow-up in [notes.md](notes.md#follow-up).
+- **Licenza Nova:** la licenza scarica la 5.7.6 ma non la 5.12.1; il lock resta su 5.7.6. Resta
+  aperto: annotato nella [pagina di conoscenza](../../knowledge/9100-allineamento-di-ersaf-allultimo-wm-package-catasto-sentieri-e-aggiornamento-di-uat-e-dev.md).
 
 ## Out of scope
 
@@ -58,7 +63,15 @@ anche senza aggiornamenti.
 
 ## Moduli toccati
 
-Previsti, tutti nel repo ersaf: puntatore `wm-package`, `composer.json`, `composer.lock`,
-`app/Providers/NovaServiceProvider.php`, `app/Nova/`, `resources/views/nova/footer.blade.php`,
-`database/migrations/`, `phpstan-baseline.neon`, `tests/Feature/ExampleTest.php`, `.env-example`,
-`.env-deploy`, `public/vendor/nova/`.
+Tutti nel repo ersaf (`git diff --name-only` sul branch):
+
+- puntatore `wm-package`; `composer.json`, `composer.lock`; `pint.json`; `phpstan-baseline.neon`
+- `app/Providers/NovaServiceProvider.php`; `app/Nova/TrailApplication.php`, `TrailRegistryAnomaly.php`,
+  `TrailRegistryCode.php`, `TrailRegistryInconsistency.php`
+- `resources/views/nova/footer.blade.php`; `public/vendor/nova/` (12 file, asset di Nova 5.7.6)
+- `database/migrations/2026_12_03_132202_*` (12 migration pubblicate)
+- `tests/Feature/ExampleTest.php`; `.github/workflows/run-tests.yml`; `.env-example`, `.env-deploy`
+- solo formattazione Pint: `app/Models/User.php`, `app/Nova/Dashboards/Main.php`, `app/Nova/User.php`,
+  `bootstrap/providers.php`, `config/auth.php`, `config/jwt.php`, `config/nova.php`,
+  `database/factories/UserFactory.php`, `tests/Pest.php`
+- documentazione: `docs/features/9100-…/`, `docs/knowledge/9100-….md`, `CLAUDE.md`

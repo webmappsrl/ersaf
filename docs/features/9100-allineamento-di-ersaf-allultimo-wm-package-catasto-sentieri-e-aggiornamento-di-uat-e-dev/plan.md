@@ -1,5 +1,5 @@
 > Ticket: oc:9100
-> Stato: piano scritto durante l'esecuzione, su richiesta del dev di procedere senza domande
+> Stato: seguito senza divergenze (scritto durante l'esecuzione, su richiesta del dev di procedere senza domande); Task 6 non fatto, DEV spento
 
 # Piano — Allineamento di ersaf all'ultimo wm-package e aggiornamento di UAT e DEV
 

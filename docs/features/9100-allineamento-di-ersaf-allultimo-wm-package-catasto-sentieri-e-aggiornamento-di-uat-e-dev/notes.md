@@ -5,7 +5,12 @@
 
 ## Modifiche ai requisiti
 
-Nessuna.
+### 2026-12-03 — Il DEV non si può rimettere sullo shard in questo giro
+- **Requisito:** [R7](overview.md#r7)
+- **Effetto:** non fatto
+- **Decide:** dev (il server è spento dal 23/10/2026 e si riaccende solo dalla console Hetzner)
+- **Perché:** la porta 22 di `ersaf.dev.maphub.it` (49.13.142.17) non risponde; la procedura è nel
+  Task 6 di [plan.md](plan.md) e va eseguita quando il server è acceso.
 
 ## Divergenze dal piano, task per task
 
@@ -34,6 +39,15 @@ Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
   `(int) $ttl`, quindi `getTTL() === null` non è mai vero e ogni token nasce con `exp = adesso`, già
   scaduto. Con la 2.2.1 il token non ha `exp`, come prima.
 - **2026-12-03 — `ExampleTest` falliva già:** `/` reindirizza a `/nova` dal commit iniziale.
+- **2026-12-03 — CI mai verde su ersaf:** il repo non aveva i secret `NOVA_USERNAME` e
+  `NOVA_PASSWORD` (aggiunti dal dev il 2026-12-03); `run-tests.yml` passava `${DB_USERNAME}`
+  letterale al container Postgres (nei `services` le variabili shell non si sostituiscono);
+  `php-code-styling` usa Pint 1.32.3 mentre il repo aveva la 1.20.
+- **2026-12-03 — Pint sulle migration pubblicate rompe il controllo degli stub:** il controllo di
+  wm-package riconosce una migration pubblicata dal suo testo; riformattata, su un database da zero
+  `create_apps_table` risultava da pubblicare. Ripristinate e escluse con `pint.json`, come su forestas.
+- **2026-12-03 — Sull'UAT `git submodule update` si fermava** per «dubious ownership» di
+  `wm-osmfeatures`: aggiunti i due submodule a `safe.directory` nella configurazione git di root.
 
 ## Decisioni
 
@@ -66,9 +80,19 @@ Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
 - Il workflow `phpstan.yml` gira su ogni PR che tocca file `.php` ma lo strumento non era installato.
   Baseline rigenerata: le tre voci nuove sono stub pubblicati dal package o debito già esistente.
 
+### 2026-12-03 — UAT aggiornato dal branch della PR, prima del merge
+- Per verificare sull'UAT e chiudere i documenti nello stesso branch, con un solo merge del ticket.
+  Dopo il merge l'UAT torna su `main`, con lo stesso codice.
+- Modifiche locali dell'UAT salvate in `/root/data/backups/oc9100/uat-local-mods-20261203.patch`,
+  backup del database in `/root/data/backups/ersaf-pre-oc9100-20261203.dump`.
+
 ## Follow-up
 
 - Laravel ≥ 12.74 su ersaf: gli advisory rimasti non hanno correzione nella serie 11.
 - wm-package: dichiarare `laravel/nova: ^5.7` e correggere l'howto del Catasto su `TrailRegistryAnomaly`.
 - wm-package: lo stub `create_users_table` chiama `float('balance', 0, 0)` con tre argomenti.
 - Accendere il Catasto Sentieri su ersaf, quando ci saranno i dati.
+- Rimettere il DEV sullo shard quando viene riacceso ([R7](overview.md#r7)).
+- Sull'UAT `APP_DEBUG=true` con `APP_ENV=staging`, ma è la produzione di fatto: le pagine di
+  errore mostrano dettagli interni.
+- Sull'UAT `composer install` installa anche le dipendenze di sviluppo, come prima di oc:9100.

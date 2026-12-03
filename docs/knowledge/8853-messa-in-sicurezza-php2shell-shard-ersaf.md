@@ -25,12 +25,15 @@ ersaf.
 - **Ambienti:** la produzione di fatto è l'UAT (`ersaf.uat.maphub.it`, avviato con
   `develop.compose.yml`). Il vhost Apache dell'UAT manda `/kibana/` a `localhost:5608`
   (`DOCKER_KIBANA_PORT` del `.env` del server): la configurazione è solo sull'host, non nel repo.
-  Il server `ersaf.dev.maphub.it` è spento dal 23/10/2026, senza essere stato cancellato
-  (oc:8853): non gira lo shard ma un prototipo derivato da osm2cai2, mai committato su GitHub.
-- **Il deploy non aggiorna l'immagine:** `prod-deploy.yml` non ha mai girato con successo (nessuna
-  variabile `HOSTPROD`, esiti del 22/06 e 25/06/2026) e comunque fa solo `git pull` + script. Una
-  modifica a `docker/configs/phpfpm/` o ai `ports` arriva sull'UAT solo con `git pull`, build
-  `--pull` e `up -d` manuali via SSH.
+  Il DEV (`ersaf.dev.maphub.it`), spento dal 23/10/2026, è stato riacceso il 2026-12-03 e
+  rimesso sullo shard sul branch `develop` (oc:9100), avviato con `develop.compose.yml`. Il suo
+  vhost Apache manda FPM a `localhost:9108`, Kibana a `5601` e MinIO a `9002`/`9003`.
+- **Il deploy aggiorna l'immagine di `php` e `horizon`** (dal 2026-12-03, oc:9100): `deploy.yml`
+  fa `docker compose build php horizon` e `up -d` di quei due servizi, quindi un nuovo pin nel
+  `Dockerfile` o un cambio di `ports` di `php` arriva sui server con il merge. La build non usa
+  `--pull`: basta perché il `FROM` è pinnato a una versione esatta. Una modifica ai `ports` di
+  `db`, `kibana`, `minio` o `mailpit` resta manuale: `git pull` e `up -d` di quel servizio via SSH.
+  La verifica resta `php -v` dentro ogni container PHP.
 - **Macchina locale:** il tag `wm-phpfpm:8.4` è condiviso con gli altri shard; l'ultimo che builda
   vince.
 

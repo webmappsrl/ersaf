@@ -43,7 +43,7 @@ jobs:
       - name: Migrate
         run: php artisan migrate --force
       - name: Check wm-package stub vs schema DB
-        run: php artisan wm-package:publish-missing-migrations --dry-run
+        run: php artisan wm-package:publish-missing-migrations --with=trail_registry --dry-run
       - name: Clear the config cache
         run: php artisan config:clear
       - name: Optimize

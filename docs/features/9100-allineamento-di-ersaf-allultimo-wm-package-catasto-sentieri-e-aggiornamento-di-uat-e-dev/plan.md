@@ -1,5 +1,5 @@
 > Ticket: oc:9100
-> Stato: seguito senza divergenze (scritto durante l'esecuzione, su richiesta del dev di procedere senza domande); Task 6 non fatto, DEV spento
+> Stato: in corso (scritto durante l'esecuzione, su richiesta del dev di procedere senza domande); Task 7 e 8 aggiunti il 2026-12-03
 
 # Piano — Allineamento di ersaf all'ultimo wm-package e aggiornamento di UAT e DEV
 
@@ -23,7 +23,7 @@ Repo: ersaf. Commit con scope `oc:9100`.
 - Registrare le Resource del package con `Nova::resources([...])`.
 - Menu: `Tile`, `FeatureCollection`, `TaxonomyTerm` e `TaxonomyTermsMenu`; sezione `Trail registry` solo a dominio acceso.
 - Sottoclassi `App\Nova\TrailRegistryCode`, `TrailApplication`, `TrailRegistryAnomaly`, `TrailRegistryInconsistency`.
-- `WM_TRAIL_REGISTRY_ENABLED=false` in `.env-example` e `.env-deploy`.
+- `WM_TRAIL_REGISTRY_ENABLED=false` in `.env-example` e `.env-deploy` (poi `true`, Task 7).
 
 ## Task 4 — Check della PR ([R8](overview.md#r8))
 
@@ -40,6 +40,31 @@ Repo: ersaf. Commit con scope `oc:9100`.
 
 ## Task 6 — DEV ([R7](overview.md#r7))
 
-Quando il server è riacceso dalla console Hetzner: snapshot, sostituzione del prototipo con un clone
-dello shard sul branch `develop`, `.env` dal `.env-deploy`, build e avvio con `develop.compose.yml`,
-`migrate` su database vuoto.
+Il server è stato riacceso dal dev il 2026-12-03.
+
+1. Copia delle prove per PHP2Shell (howto di wm-package): `docker commit` dei container PHP, log di
+   Apache, dump del database, bundle del prototipo, in `/root/data/backups/oc9100-dev/`.
+2. Fermare lo stack del prototipo; spostare la cartella del prototipo; clone dello shard sul branch
+   `develop` con i submodule.
+3. `.env` dal `.env-deploy`, con `APP_NAME=ersafdev` e le porte che usa il vhost Apache del server
+   (`DOCKER_PHP_PORT=9108`, Kibana `5601`, MinIO `9002`/`9003`); `APP_KEY` nuova.
+4. Database vuoto; build `--pull` e avvio con `develop.compose.yml`; `deploy.sh` (composer, `migrate`).
+5. Verifica: `php -v` in `php-ersafdev` e `horizon-ersafdev` ≥ 8.4.27, porte su `127.0.0.1`,
+   `/up` e `/nova/login` con risposta 200.
+
+## Task 7 — Catasto acceso ([R3](overview.md#r3))
+
+- `WM_TRAIL_REGISTRY_ENABLED=true` in `.env-example`, `.env-deploy`, `phpunit.xml` e nel `.env` di
+  UAT e DEV.
+- `php artisan wm-package:publish-missing-migrations --with=trail_registry`, `migrate` in locale e
+  prova su una copia del database dell'UAT.
+- `run-tests.yml`: controllo degli stub con `--with=trail_registry`.
+
+## Task 8 — Deploy automatico ([R9](overview.md#r9))
+
+- `deploy.yml`, `deploy-uat.yml`, `deploy-dev.yml`, `notify-slack.yml`, `scripts/deploy.sh`,
+  `scripts/compose-args.sh` da forestas.
+- Chiave di deploy dedicata negli `authorized_keys` dei server; secret `UAT_SSH_*` e `DEV_SSH_*`;
+  variabile `DEPLOY_DEV_ENABLED=true`.
+- Verifica: il primo run di `deploy-uat.yml` dopo il merge su `main` e di `deploy-dev.yml` dopo il
+  merge su `develop` finiscono verdi.

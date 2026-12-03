@@ -1,5 +1,5 @@
 > Ticket: oc:9100
-> Stato: in corso (scritto durante l'esecuzione, su richiesta del dev di procedere senza domande); Task 7 e 8 aggiunti il 2026-12-03
+> Stato: seguito con divergenze minori (scritto durante l'esecuzione, su richiesta del dev di procedere senza domande); Task 7 e 8 aggiunti il 2026-12-03; ⚠️ Task 6: vedi sotto
 
 # Piano — Allineamento di ersaf all'ultimo wm-package e aggiornamento di UAT e DEV
 
@@ -51,6 +51,9 @@ Il server è stato riacceso dal dev il 2026-12-03.
 4. Database vuoto; build `--pull` e avvio con `develop.compose.yml`; `deploy.sh` (composer, `migrate`).
 5. Verifica: `php -v` in `php-ersafdev` e `horizon-ersafdev` ≥ 8.4.27, porte su `127.0.0.1`,
    `/up` e `/nova/login` con risposta 200.
+
+⚠️ Il `.env` è venuto da quello dell'UAT invece che dal `.env-deploy`, e utenti e ruoli sono stati
+copiati dall'UAT: [notes.md](notes.md#2026-12-03--dev-ricostruito-da-zero-con-utenti-e-ruoli-delluat).
 
 ## Task 7 — Catasto acceso ([R3](overview.md#r3))
 

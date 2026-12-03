@@ -4,14 +4,32 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Nova\Dashboards\Main;
+use App\Nova\User as NovaUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Fortify\Features;
+use Laravel\Nova\Dashboard;
 use Laravel\Nova\Menu\MenuItem;
 use Laravel\Nova\Menu\MenuSection;
 use Laravel\Nova\Nova;
 use Laravel\Nova\NovaApplicationServiceProvider;
+use Laravel\Nova\Tool;
+use Wm\WmPackage\Nova\App;
+use Wm\WmPackage\Nova\EcPoi;
+use Wm\WmPackage\Nova\EcTrack;
+use Wm\WmPackage\Nova\FeatureCollection;
+use Wm\WmPackage\Nova\Layer;
+use Wm\WmPackage\Nova\Media;
+use Wm\WmPackage\Nova\Menu\TaxonomyTermsMenu;
+use Wm\WmPackage\Nova\TaxonomyActivity;
+use Wm\WmPackage\Nova\TaxonomyPoiType;
+use Wm\WmPackage\Nova\TaxonomyTerm;
+use Wm\WmPackage\Nova\TaxonomyTheme;
+use Wm\WmPackage\Nova\TaxonomyWhere;
+use Wm\WmPackage\Nova\Tile;
+use Wm\WmPackage\Nova\UgcPoi;
+use Wm\WmPackage\Nova\UgcTrack;
 
 class NovaServiceProvider extends NovaApplicationServiceProvider
 {
@@ -31,12 +49,63 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
             return [
                 MenuSection::dashboard(Main::class)->icon('chart-bar'),
 
-                MenuSection::make('Tools', [
-                    MenuItem::externalLink('Horizon', url('/horizon'))->openInNewTab(),
+                // Catasto Sentieri (oc:9100): dichiarata vuota solo per fissarne la
+                // posizione, perché le voci le inietta wm-package. La chiave deve restare
+                // esattamente 'Trail registry' (docs/howto/attivare-catasto-sentieri.md di
+                // wm-package). A dominio spento non si dichiara: resterebbe un titolo vuoto.
+                ...(config('wm-package.features.trail_registry.enabled') ? [
+                    MenuSection::make(__('Trail registry'), [])
+                        ->icon('map')
+                        ->collapsedByDefault(),
+                ] : []),
+
+                MenuSection::make(__('Admin'), [
+                    MenuItem::resource(App::class)
+                        ->canSee(fn (Request $request) => $request->user()->hasRole('Administrator')),
+                    MenuItem::resource(NovaUser::class)
+                        ->canSee(fn (Request $request) => $request->user()->hasRole('Administrator')),
+                    MenuItem::resource(Media::class)
+                        ->canSee(fn (Request $request) => $request->user()->hasRole('Administrator')),
+                    MenuItem::resource(Tile::class)
+                        ->canSee(fn (Request $request) => $request->user()->hasRole('Administrator')),
+                ])->icon('user')
+                    ->canSee(fn (Request $request) => $request->user()->hasRole('Administrator'))
+                    ->collapsable()
+                    ->collapsedByDefault(),
+
+                MenuSection::make('UGC', [
+                    MenuItem::resource(UgcPoi::class),
+                    MenuItem::resource(UgcTrack::class),
+                ])->icon('document'),
+
+                MenuSection::make('EC', [
+                    MenuItem::resource(EcPoi::class),
+                    MenuItem::resource(EcTrack::class),
+                    MenuItem::resource(Layer::class),
+                    MenuItem::resource(FeatureCollection::class),
+                ])->icon('document'),
+
+                MenuSection::make('Taxonomies', [
+                    MenuItem::resource(TaxonomyPoiType::class),
+                    MenuItem::resource(TaxonomyActivity::class),
+                    MenuItem::resource(TaxonomyWhere::class),
+                    MenuItem::resource(TaxonomyTheme::class),
+                    // Le viste delle tassonomie di termini le elenca il package.
+                    ...TaxonomyTermsMenu::items($request),
+                    MenuItem::resource(TaxonomyTerm::class),
+                ])->icon('document'),
+
+                MenuSection::make(__('Files'), [
+                    MenuItem::externalLink(__('Icons'), route('icons.upload.show'))->openInNewTab(),
+                ])->icon('folder')
+                    ->canSee(fn (Request $request) => $request->user()->hasRole('Administrator'))
+                    ->collapsable()
+                    ->collapsedByDefault(),
+
+                MenuSection::make(__('Tools'), [
                     MenuItem::externalLink('logs', url('logs'))->openInNewTab(),
-                ])->icon('briefcase')->canSee(function (Request $request) {
-                    return $request->user()->email === 'team@webmapp.it';
-                }),
+                ])->icon('briefcase')
+                    ->canSee(fn (Request $request) => $request->user()->email === 'team@webmapp.it'),
             ];
         });
     }
@@ -49,8 +118,6 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
         Nova::fortify()
             ->features([
                 Features::updatePasswords(),
-                // Features::emailVerification(),
-                // Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]),
             ])
             ->register();
     }
@@ -69,51 +136,66 @@ class NovaServiceProvider extends NovaApplicationServiceProvider
 
     /**
      * Register the Nova gate.
-     *
-     * This gate determines who can access Nova in non-local environments.
      */
     protected function gate(): void
     {
         Gate::define('viewNova', function (User $user) {
-            return in_array($user->email, [
-                //
-            ]);
+            return ! $user->hasRole('Guest');
         });
     }
 
     /**
-     * Get the dashboards that should be listed in the Nova sidebar.
-     *
-     * @return array<int, \Laravel\Nova\Dashboard>
+     * Register the application's Nova resources.
+     */
+    protected function resources(): void
+    {
+        Nova::resourcesIn(app_path('Nova'));
+
+        // Le Resource di wm-package si elencano a mano (oc:9100): Nova::resourcesIn() ricava
+        // il nome della classe da app_path() e su una cartella fuori da app/ non registra
+        // nulla, e il package non le registra da sé.
+        Nova::resources([
+            App::class,
+            EcPoi::class,
+            EcTrack::class,
+            FeatureCollection::class,
+            Layer::class,
+            Media::class,
+            TaxonomyActivity::class,
+            TaxonomyPoiType::class,
+            TaxonomyTerm::class,
+            TaxonomyTheme::class,
+            TaxonomyWhere::class,
+            Tile::class,
+            UgcPoi::class,
+            UgcTrack::class,
+        ]);
+    }
+
+    /**
+     * @return array<int, Dashboard>
      */
     protected function dashboards(): array
     {
         return [
-            new \App\Nova\Dashboards\Main,
+            new Main,
         ];
     }
 
     /**
-     * Get the tools that should be listed in the Nova sidebar.
-     *
-     * @return array<int, \Laravel\Nova\Tool>
+     * @return array<int, Tool>
      */
     public function tools(): array
     {
         return [];
     }
 
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         parent::register();
-
-        //
     }
 
-    private function getFooter()
+    private function getFooter(): void
     {
         Nova::footer(function () {
             return Blade::render('nova/footer');

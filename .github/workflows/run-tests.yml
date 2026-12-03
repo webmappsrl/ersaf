@@ -9,9 +9,11 @@ jobs:
       db:
         image: postgis/postgis:17-3.5-alpine
         env:
-          POSTGRES_PASSWORD: ${DB_PASSWORD}
-          POSTGRES_DB: ${DB_DATABASE}
-          POSTGRES_USER: ${DB_USERNAME}
+          # Valori letterali, gli stessi di .env-deploy: nella sezione services le
+          # variabili shell non vengono sostituite (oc:9100).
+          POSTGRES_PASSWORD: laravel
+          POSTGRES_DB: laravel
+          POSTGRES_USER: laravel
         ports:
           - 5432:5432
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
@@ -39,13 +41,17 @@ jobs:
       - name: Generate key
         run: php artisan key:generate
       - name: Migrate
-        run: php artisan migrate
-        env:
-          PGPASSWORD: ${DB_PASSWORD}
+        run: php artisan migrate --force
+      - name: Check wm-package stub vs schema DB
+        run: php artisan wm-package:publish-missing-migrations --dry-run
       - name: Clear the config cache
         run: php artisan config:clear
       - name: Optimize
         run: php artisan optimize
+      # optimize congela la configurazione di .env-deploy: si toglie prima dei test,
+      # che devono leggere phpunit.xml.
+      - name: Clear caches before tests
+        run: php artisan optimize:clear
       - name: Prepare Log File
         run: mkdir -p storage/logs && touch storage/logs/test.log
       - name: Laravel Tests

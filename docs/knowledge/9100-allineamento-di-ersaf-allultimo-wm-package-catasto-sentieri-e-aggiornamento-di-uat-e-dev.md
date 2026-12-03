@@ -1,0 +1,43 @@
+# Aggiornare wm-package su ersaf
+
+## Come funziona oggi
+
+- **Il submodule `wm-package` segue `origin/develop` del package** (`2b81228d` al 2026-12-03,
+  oc:9100). Dopo lo spostamento serve `composer update wm/wm-package --with-dependencies`, poi
+  `php artisan wm-package:publish-missing-migrations` e `migrate`.
+- **Composer blocca ogni versione di Laravel** per advisory aperti (composer ≥ 2.9): un `update`
+  che coinvolge `laravel/framework` si risolve solo con `--no-blocking`. Ersaf è sull'ultima 11.x
+  (11.57.2); gli advisory rimasti si chiudono solo con Laravel ≥ 12.74.
+- **Nova è fissato a 5.7.6 dal lock.** wm-package chiama `Resource::defaultAttributes()`, assente in
+  Nova 5.2; la licenza del team scarica la 5.7.6 ma non la 5.12.1 (HTTP 402). Un `composer update`
+  senza vincolo su Nova prova la versione più recente e fallisce.
+- **`tymon/jwt-auth` è vincolato a `~2.2.1`** nel `composer.json`: `JWT_TTL` non è impostato (token
+  senza scadenza per le app) e dalla 2.3 `setTTL()` converte `null` in `0`, emettendo token già scaduti.
+- **Le Resource Nova del package si registrano a mano** in `NovaServiceProvider::resources()`:
+  `Nova::resourcesIn()` ricava le classi da `app_path()` e su `wm-package/src/Nova` non registra nulla.
+- **Catasto Sentieri preparato e spento** (`WM_TRAIL_REGISTRY_ENABLED=false`): esistono le
+  sottoclassi in `app/Nova/` (`TrailRegistryAnomaly` estende `TrailRegistryImportAnomaly`, perché la
+  classe base è astratta); la sezione di menu `Trail registry` si dichiara solo a dominio acceso. Per
+  accenderlo vale `docs/howto/attivare-catasto-sentieri.md` di wm-package.
+- **Sull'UAT la tabella `migrations` è stata riconciliata il 2026-12-03** con
+  [uat-reconcile-migrations.sql](../features/9100-allineamento-di-ersaf-allultimo-wm-package-catasto-sentieri-e-aggiornamento-di-uat-e-dev/uat-reconcile-migrations.sql):
+  le migration eseguite il 25/06 con timestamp `2026_06_25_*` corrispondono a quelle del repo con
+  timestamp `2026_06_22_*`. Le migration vanno pubblicate in locale e committate, mai sul server.
+
+## Perché così
+
+- **Laravel all'ultima 11.x invece di 12** (oc:9100): migliora la sicurezza senza cambiare major
+  sulla produzione; Laravel 12 è un lavoro a parte.
+- **Riconciliazione della tabella `migrations` invece di `migrate:fresh`** (oc:9100): conserva
+  ruoli, permessi e utenti; provata su una copia del database dell'UAT con schema e vincoli identici
+  a un database costruito da zero.
+- **Vincolo su `tymon/jwt-auth` invece di impostare `JWT_TTL`** (oc:9100): non cambia il
+  comportamento delle app per aggirare un bug di libreria.
+
+## Come ci siamo arrivati
+
+- **Migration pubblicate direttamente sull'UAT** (25/06/2026, prima di oc:9100, superata): hanno
+  prodotto nomi diversi da quelli committati e un `migrate` impossibile sul server.
+- **Correzioni a mano sull'UAT** di `NovaServiceProvider.php` e `footer.blade.php` (25/06/2026,
+  superata da oc:9100): il repo aveva i marcatori di conflitto nel footer e il server girava codice
+  che non esisteva su GitHub.

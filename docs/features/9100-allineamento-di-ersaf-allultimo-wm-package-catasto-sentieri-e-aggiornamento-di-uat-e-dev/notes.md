@@ -14,24 +14,37 @@
 
 ### 2026-12-03 — Il Catasto si accende su UAT e DEV
 - **Requisito:** [R3](overview.md#r3)
-- **Effetto:** cambiato: da «preparato e spento» ad «acceso»
+- **Effetto:** modificato
+- **Testo nuovo:**
+  > Il Catasto Sentieri è acceso su UAT e DEV come su forestas (`WM_TRAIL_REGISTRY_ENABLED=true`): le sue migration sono pubblicate ed eseguite, le sottoclassi Nova richieste dal package esistono e il menu mostra la sezione `Trail registry`. I dati non fanno parte del ticket.
 - **Decide:** Giuseppe Bonfanti e Alessio Piccioli nello scrum del 2026-12-03 delle 11:00 (Giuseppe:
   «è un dominio opzionale […] se lo metti a true e lanci le migrazioni ti fa mettere tutte le
   migrazioni del catastro»; Alessio: «a parte i dati che quelli li metto a posto io»); il dev ha
   scelto UAT e DEV, «come su forestas»
-- **Perché:** Alessio deve caricare i dati e mostrarli al cliente; forestas ha il dominio acceso su
+- **Perché:** da «preparato e spento» ad «acceso». Alessio deve caricare i dati e mostrarli al cliente; forestas ha il dominio acceso su
   entrambi gli ambienti.
 
 ### 2026-12-03 — Il DEV si rimette sullo shard in questo ticket
 - **Requisito:** [R7](overview.md#r7)
-- **Effetto:** cambiato: da «non fatto» a requisito del ticket, con PHP aggiornato per PHP2Shell
+- **Effetto:** modificato
+- **Testo nuovo:**
+  > Il DEV gira lo shard ersaf dal branch `develop` al posto del prototipo, con PHP ≥ 8.4.27 in ogni container PHP e le porte dei container su `127.0.0.1`.
 - **Decide:** dev (ha riacceso il server il 2026-12-03 e ha chiesto di collegarlo a `develop`)
-- **Perché:** sul DEV girava ancora PHP 8.4.7 (vulnerabile, oc:8853); il dev ha detto che i
+- **Perché:** il DEV va collegato a `develop` e portato a PHP ≥ 8.4.27. Sul DEV girava ancora PHP 8.4.7 (vulnerabile, oc:8853); il dev ha detto che i
   contenuti del prototipo si possono perdere.
+
+### 2026-12-03 — Il DEV è sullo shard
+- **Requisito:** [R7](overview.md#r7)
+- **Effetto:** fatto
+- **Decide:** dev (il server è stato riacceso dal dev il 2026-12-03)
+- **Perché:** la voce [precedente](#2026-12-03--il-dev-non-si-può-rimettere-sullo-shard-in-questo-giro)
+  lo dava per non fatto perché il server era spento.
 
 ### 2026-12-03 — Deploy automatico di UAT e DEV
 - **Requisito:** [R9](overview.md#r9)
 - **Effetto:** aggiunto
+- **Testo nuovo:**
+  > Il merge su `main` aggiorna l'UAT e il merge su `develop` aggiorna il DEV, senza passi a mano: test, `git pull`, build di `php` e `horizon`, `composer install`, `migrate`, riavvio di Horizon e smoke test di `/up` e `/nova/login`.
 - **Decide:** dev («il UAT deve essere come in forestas collegato al main del repository e deve
   esserci la CI che aggiorna»)
 - **Perché:** `prod-deploy.yml` non aveva mai girato con successo; ogni aggiornamento dell'UAT era a
@@ -39,7 +52,11 @@
 
 ## Divergenze dal piano, task per task
 
-Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
+Il piano è stato scritto durante l'esecuzione e descrive quanto fatto, tranne:
+
+- **Task 6:** il `.env` del DEV viene da quello dell'UAT invece che dal `.env-deploy`, perché quello
+  dell'UAT gira già con lo shard (porte, MinIO, Elasticsearch); i segreti locali sono stati
+  rigenerati. Utenti e ruoli copiati dall'UAT, per poter entrare in Nova.
 
 ## Bug trovati
 
@@ -73,6 +90,12 @@ Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
   `create_apps_table` risultava da pubblicare. Ripristinate e escluse con `pint.json`, come su forestas.
 - **2026-12-03 — Sull'UAT `git submodule update` si fermava** per «dubious ownership» di
   `wm-osmfeatures`: aggiunti i due submodule a `safe.directory` nella configurazione git di root.
+
+- **2026-12-03 — Sul DEV il clone dello shard non era scrivibile dal container:** PHP gira come
+  `www-data` (uid 33), il clone era di root; come sull'UAT, il repo è di `www-data` (tranne
+  `docker/volumes/`) e i suoi percorsi sono in `safe.directory` di root.
+- **2026-12-03 — Sul DEV Composer non scaricava Nova** (HTTP 403): mancava `auth.json`, che non è
+  nel repo; copiato dall'UAT senza leggerlo.
 
 ## Decisioni
 
@@ -130,6 +153,17 @@ Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
   `SLACK_NOTIFICATIONS_ENABLED=true`.
 - Eliminati `prod-deploy.yml`, `scripts/deploy_prod.sh` e `scripts/deploy_dev.sh`.
 
+### 2026-12-03 — DEV ricostruito da zero, con utenti e ruoli dell'UAT
+- Il prototipo è spostato in `/root/data/backups/oc9100-dev/ersaf-prototype` (con il suo database,
+  4,5 GB); prove PHP2Shell, dump e bundle in `/root/data/backups/oc9100-dev/`. Esito della verifica:
+  9 file di sessione vuoti in `/tmp` del container FPM (21–23/10/2026), nessun processo o cron
+  estraneo, come sull'UAT.
+- `.env` dal `.env` dell'UAT con `APP_NAME=ersafdev`, URL del DEV, `DOCKER_KIBANA_PORT=5601`;
+  `APP_KEY`, `JWT_SECRET`, `DB_PASSWORD` ed `ELASTICSEARCH_PASSWORD` nuove.
+- Database vuoto con `migrate`; poi utenti, ruoli e permessi copiati dall'UAT (1 utente,
+  `team@webmapp.it`), così in Nova si entra con le stesse credenziali.
+- **Scartato:** tenere i contenuti del prototipo: il dev ha detto che si possono perdere.
+
 ## Follow-up
 
 - Laravel ≥ 12.74 su ersaf: gli advisory rimasti non hanno correzione nella serie 11.
@@ -139,3 +173,7 @@ Nessuna: il piano è stato scritto durante l'esecuzione e descrive quanto fatto.
 - Sull'UAT `APP_DEBUG=true` con `APP_ENV=staging`, ma è la produzione di fatto: le pagine di
   errore mostrano dettagli interni.
 - Sull'UAT `composer install` installa anche le dipendenze di sviluppo, come prima di oc:9100.
+- Sul DEV `git pull` da GitHub usa la chiave SSH di root, che GitHub riconosce come l'utente
+  personale `piccioli`: andrebbe sostituita con una deploy key del repo.
+- Sul DEV, quando non serve più, cancellare `/root/data/backups/oc9100-dev/` (prototipo, prove e
+  immagini `ersafdev-*:pre-oc9100`).

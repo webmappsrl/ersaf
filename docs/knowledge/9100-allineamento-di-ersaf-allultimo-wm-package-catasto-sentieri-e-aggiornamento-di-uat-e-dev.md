@@ -38,8 +38,10 @@
 - **Un server nuovo ha bisogno di due cose che il repo non porta** (DEV, 2026-12-04): `APP_ENV` deve
   essere uno degli ambienti di `config/wm-horizon.php` di wm-package (`production`, `local`,
   `staging`; UAT e DEV usano `staging`), altrimenti Horizon parte senza supervisor e nessun job
-  viene eseguito; il bucket `wmfe` di MinIO va creato a mano (privato), altrimenti nessun media si
-  carica. La verifica è `php artisan horizon:supervisors` nel container `horizon`, non
+  viene eseguito; il bucket `wmfe` di MinIO va creato a mano, altrimenti nessun media si carica, e
+  va aperto in lettura con `mc anonymous set download`, altrimenti i file serviti da `/wmfe/`
+  (media, `icons.json`) rispondono 403. Mai `public`: Apache inoltra a MinIO anche `PUT` e
+  `DELETE`, e `public` li accetta da chiunque. La verifica è `php artisan horizon:supervisors` nel container `horizon`, non
   `horizon:status`.
 
 ## Perché così

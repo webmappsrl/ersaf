@@ -96,6 +96,14 @@ Il piano è stato scritto durante l'esecuzione e descrive quanto fatto, tranne:
   `docker/volumes/`) e i suoi percorsi sono in `safe.directory` di root.
 - **2026-12-03 — Sul DEV Composer non scaricava Nova** (HTTP 403): mancava `auth.json`, che non è
   nel repo; copiato dall'UAT senza leggerlo.
+- **2026-12-04 — Sul DEV Horizon non eseguiva nessun job:** il `.env` aveva `APP_ENV=develop`,
+  ripreso dal prototipo, ma `config/wm-horizon.php` di wm-package dichiara i supervisor solo per
+  `production`, `local` e `staging`. `horizon:status` diceva comunque «running», mentre
+  `horizon:supervisors` non ne mostrava nessuno. Ora `APP_ENV=staging`, come sull'UAT. Trovato
+  provando la creazione di un EcTrack da un'istanza.
+- **2026-12-04 — Sul DEV mancava il bucket `wmfe` di MinIO:** il volume di MinIO era nuovo, e ogni
+  caricamento di media falliva con `Disk named wmfe cannot be accessed`. Creato privato, come
+  sull'UAT.
 
 ## Decisioni
 

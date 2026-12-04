@@ -35,6 +35,13 @@
   le migration eseguite il 25/06 con timestamp `2026_06_25_*` corrispondono a quelle del repo con
   timestamp `2026_06_22_*`. Le migration vanno pubblicate in locale e committate, mai sul server.
 
+- **Un server nuovo ha bisogno di due cose che il repo non porta** (DEV, 2026-12-04): `APP_ENV` deve
+  essere uno degli ambienti di `config/wm-horizon.php` di wm-package (`production`, `local`,
+  `staging`; UAT e DEV usano `staging`), altrimenti Horizon parte senza supervisor e nessun job
+  viene eseguito; il bucket `wmfe` di MinIO va creato a mano (privato), altrimenti nessun media si
+  carica. La verifica è `php artisan horizon:supervisors` nel container `horizon`, non
+  `horizon:status`.
+
 ## Perché così
 
 - **Laravel all'ultima 11.x invece di 12** (oc:9100): migliora la sicurezza senza cambiare major

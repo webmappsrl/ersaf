@@ -102,8 +102,13 @@ Il piano è stato scritto durante l'esecuzione e descrive quanto fatto, tranne:
   `horizon:supervisors` non ne mostrava nessuno. Ora `APP_ENV=staging`, come sull'UAT. Trovato
   provando la creazione di un EcTrack da un'istanza.
 - **2026-12-04 — Sul DEV mancava il bucket `wmfe` di MinIO:** il volume di MinIO era nuovo, e ogni
-  caricamento di media falliva con `Disk named wmfe cannot be accessed`. Creato privato, come
-  sull'UAT.
+  caricamento di media falliva con `Disk named wmfe cannot be accessed`. Creato con lettura
+  anonima (policy `download` di MinIO).
+- **2026-12-04 — Il bucket `wmfe` dell'UAT era privato** da quando è stato creato, il 25/06/2026:
+  ogni file servito da `/wmfe/`, compreso `ersafuat/json/icons.json` letto dal frontend,
+  rispondeva 403. Ora ha la policy `download` su UAT e DEV: lettura anonima (200), scrittura
+  anonima rifiutata (403). Non `public`: Apache inoltra a MinIO ogni metodo su `/wmfe/`, e `public`
+  permetterebbe a chiunque di caricare e cancellare file. Segnalato dal dev.
 
 ## Decisioni
 
